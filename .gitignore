@@ -1,0 +1,29 @@
+# PSoC Creator 4.4 build & generated artifacts
+**/CortexM0/
+**/CortexM3/
+**/codegentemp/
+**/Generated_Source/
+**/Export/
+**/Debug/
+**/Release/
+
+# User-specific workspace & project state
+*.cywrk.*
+*.cyprj.*
+
+# Build logs & fitter reports
+*.rpt
+*.cyfit
+*.cycdx
+*.svd
+*_timing.html
+*.log
+*.lst
+*.map
+*.o
+*.a
+*.elf
+*.hex
+
+# Draft report (submitted separately as PDF/DOCX)
+Report_Project29.md
