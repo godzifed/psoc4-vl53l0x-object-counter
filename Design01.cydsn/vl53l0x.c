@@ -114,7 +114,11 @@ static vl53l0x_status_t i2c_write_multi(uint8_t addr, uint8_t reg,
     }
 
     err = I2C_I2CMasterSendStop(VL53L0X_I2C_TIMEOUT_MS);
-    return (err == I2C_I2C_MSTR_NO_ERROR) ? VL53L0X_OK : VL53L0X_ERR_I2C;
+    if (err == I2C_I2C_MSTR_NO_ERROR)
+    {
+        return VL53L0X_OK;
+    }
+    return VL53L0X_ERR_I2C;
 }
 
 static vl53l0x_status_t i2c_read_multi(uint8_t addr, uint8_t reg,
@@ -150,7 +154,16 @@ static vl53l0x_status_t i2c_read_multi(uint8_t addr, uint8_t reg,
 
     for (i = 0u; i < len; i++)
     {
-        uint32_t ack = (i == (uint8_t)(len - 1u)) ? I2C_I2C_NAK_DATA : I2C_I2C_ACK_DATA;
+        uint32_t ack;
+        if (i == (uint8_t)(len - 1u))
+        {
+            ack = I2C_I2C_NAK_DATA;
+        }
+        else
+        {
+            ack = I2C_I2C_ACK_DATA;
+        }
+
         err = I2C_I2CMasterReadByte(ack, &data[i], VL53L0X_I2C_TIMEOUT_MS);
         if (err != I2C_I2C_MSTR_NO_ERROR)
         {
@@ -160,7 +173,11 @@ static vl53l0x_status_t i2c_read_multi(uint8_t addr, uint8_t reg,
     }
 
     err = I2C_I2CMasterSendStop(VL53L0X_I2C_TIMEOUT_MS);
-    return (err == I2C_I2C_MSTR_NO_ERROR) ? VL53L0X_OK : VL53L0X_ERR_I2C;
+    if (err == I2C_I2C_MSTR_NO_ERROR)
+    {
+        return VL53L0X_OK;
+    }
+    return VL53L0X_ERR_I2C;
 }
 
 static vl53l0x_status_t write_reg8(uint8_t addr, uint8_t reg, uint8_t val)
@@ -387,7 +404,11 @@ vl53l0x_status_t vl53l0x_check_id(uint8_t address, uint8_t *model_id)
     {
         *model_id = id;
     }
-    return (id == VL53L0X_EXPECTED_MODEL_ID) ? VL53L0X_OK : VL53L0X_ERR_ID;
+    if (id == VL53L0X_EXPECTED_MODEL_ID)
+    {
+        return VL53L0X_OK;
+    }
+    return VL53L0X_ERR_ID;
 }
 
 vl53l0x_status_t vl53l0x_init(vl53l0x_dev_t *dev, uint8_t address)
@@ -446,7 +467,14 @@ vl53l0x_status_t vl53l0x_init(vl53l0x_dev_t *dev, uint8_t address)
     CHECK_OK(write_reg8(address, 0xFFu, 0x00u));
     CHECK_OK(write_reg8(address, REG_GLOBAL_CONFIG_REF_EN_START_SELECT, 0xB4u));
 
-    first_spad_to_enable = spad_type_is_aperture ? 12u : 0u;
+    if (spad_type_is_aperture)
+    {
+        first_spad_to_enable = 12u;
+    }
+    else
+    {
+        first_spad_to_enable = 0u;
+    }
     for (i = 0u; i < 48u; i++)
     {
         if ((i < first_spad_to_enable) || (spads_enabled == spad_count))

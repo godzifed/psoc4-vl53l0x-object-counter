@@ -234,13 +234,39 @@ static void print_help(void)
 static void print_statistics(void)
 {
     char buf[96];
-    uint32_t avg_dwell = (g_stats.obj_count > 0u) ? (g_stats.sum_dwell_ms / g_stats.obj_count) : 0u;
-    const char *st_str = (g_state == FSM_IDLE) ? "IDLE" :
-                         (g_state == FSM_PRESENT) ? "PRESENT" : "ERROR";
+    uint32_t avg_dwell = 0u;
+    const char *st_str;
+    const char *diag_str;
+
+    if (g_stats.obj_count > 0u)
+    {
+        avg_dwell = g_stats.sum_dwell_ms / g_stats.obj_count;
+    }
+
+    if (g_state == FSM_IDLE)
+    {
+        st_str = "IDLE";
+    }
+    else if (g_state == FSM_PRESENT)
+    {
+        st_str = "PRESENT";
+    }
+    else
+    {
+        st_str = "ERROR";
+    }
+
+    if (g_diag_mode)
+    {
+        diag_str = "ON";
+    }
+    else
+    {
+        diag_str = "OFF";
+    }
 
     uart_puts("\r\n=== OBJECT COUNTER STATS ===\r\n");
-    snprintf(buf, sizeof(buf), "State      : %s | Diag: %s\r\n",
-             st_str, g_diag_mode ? "ON" : "OFF");
+    snprintf(buf, sizeof(buf), "State      : %s | Diag: %s\r\n", st_str, diag_str);
     uart_puts(buf);
 
     snprintf(buf, sizeof(buf), "Thresholds : enter <= %u mm | exit >= %u mm (hyst=%u mm)\r\n",
@@ -360,8 +386,14 @@ static void process_button(uint32_t now_ms)
     {
         g_btn_long_handled = true;
         g_diag_mode = !g_diag_mode;
-        uart_puts(g_diag_mode ? "[MODE] Diagnostic stream ON\r\n"
-                              : "[MODE] Diagnostic stream OFF\r\n");
+        if (g_diag_mode)
+        {
+            uart_puts("[MODE] Diagnostic stream ON\r\n");
+        }
+        else
+        {
+            uart_puts("[MODE] Diagnostic stream OFF\r\n");
+        }
     }
 }
 
@@ -420,8 +452,14 @@ static void handle_uart_command(const char *cmd)
 
         case 'D':
             g_diag_mode = !g_diag_mode;
-            uart_puts(g_diag_mode ? "[MODE] Diagnostic stream ON\r\n"
-                                  : "[MODE] Diagnostic stream OFF\r\n");
+            if (g_diag_mode)
+            {
+                uart_puts("[MODE] Diagnostic stream ON\r\n");
+            }
+            else
+            {
+                uart_puts("[MODE] Diagnostic stream OFF\r\n");
+            }
             break;
 
         case 'P':
@@ -607,14 +645,30 @@ static void process_measurement(const vl53l0x_measurement_t *meas, uint32_t now_
     /* Діагностичний живий вивід (якщо увімкнений командою 'D' або довгим натисканням) */
     if (g_diag_mode && ((now_ms - g_last_diag_ms) >= DIAG_PRINT_PERIOD_MS))
     {
-        const char *st_str = (g_state == FSM_PRESENT) ? "PRESENT" : "IDLE";
+        const char *st_str;
+        unsigned int valid_flag = 0u;
+
+        if (g_state == FSM_PRESENT)
+        {
+            st_str = "PRESENT";
+        }
+        else
+        {
+            st_str = "IDLE";
+        }
+
+        if (meas->is_valid)
+        {
+            valid_flag = 1u;
+        }
+
         g_last_diag_ms = now_ms;
         snprintf(buf, sizeof(buf),
                  "[DIAG] t=%lu ms | dist=%u mm | raw_st=%u | valid=%u | fsm=%s | cnt=%lu\r\n",
                  (unsigned long)now_ms,
                  meas->distance_mm,
                  meas->range_status,
-                 meas->is_valid ? 1u : 0u,
+                 valid_flag,
                  st_str,
                  (unsigned long)g_stats.obj_count);
         uart_puts(buf);
@@ -671,12 +725,19 @@ static void run_periphery_test_loop(void)
         if ((now - last_tick_ms) >= 1000u)
         {
             uint32_t hw_cnt = Counter_Dwell_ReadCounter();
+            unsigned int led_state = 0u;
+
+            if (Pin_LED_ReadDataReg() == LED_ON)
+            {
+                led_state = 1u;
+            }
+
             last_tick_ms = now;
             snprintf(buf, sizeof(buf),
                      "[TEST] Timer_1ms=%lu ms | Counter_Dwell=%lu ms | LED=%u\r\n",
                      (unsigned long)now,
                      (unsigned long)hw_cnt,
-                     (unsigned int)((Pin_LED_ReadDataReg() == LED_ON) ? 1u : 0u));
+                     led_state);
             uart_puts(buf);
         }
     }
